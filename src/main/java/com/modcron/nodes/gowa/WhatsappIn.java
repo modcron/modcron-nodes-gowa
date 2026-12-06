@@ -34,6 +34,7 @@ import tools.jackson.databind.node.ArrayNode;
 
 @NodeType(
     id = "whatsapp-in",
+    takesOutsideInput = true,
     name = "WhatsApp In",
     category = "triggers",
     icon = "brand-whatsapp",
