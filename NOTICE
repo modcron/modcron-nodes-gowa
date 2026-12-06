@@ -1,0 +1,8 @@
+Modcron WhatsApp (GOWA) nodes
+Copyright 2026 Luumo Factory Limited
+
+This product is a plugin for Modcron and is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party software: none is bundled in the plugin jar. The Modcron Node API and Jackson are provided by the
+Modcron server that loads the plugin and are not part of this jar. It talks to a GOWA server
+(github.com/aldinokemal/go-whatsapp-web-multidevice) over HTTP and contains none of its code.
