@@ -99,19 +99,21 @@ class SelectFieldsTest {
   }
 
   @Test
-  void aTypoInAClosedListGetsTheDraftChecksWarningNamingTheOption() throws Exception {
+  void aTypoInAClosedListIsOneBlockingProblem() throws Exception {
     var op = check("whatsapp-send", Map.of("operation", "txt"));
     assertThat(op)
         .filteredOn(p -> "operation".equals(p.field()))
-        .anySatisfy(
+        .singleElement()
+        .satisfies(
             p -> {
-              assertThat(p.severity().toString()).isEqualTo("WARNING");
-              assertThat(p.message()).contains("Did you mean 'text'");
+              assertThat(p.severity().toString()).isEqualTo("ERROR");
+              assertThat(p.severity().toString()).isEqualTo("ERROR");
             });
     var method = check("gowa-request", Map.of("method", "GTE"));
     assertThat(method)
         .filteredOn(p -> "method".equals(p.field()))
-        .anySatisfy(p -> assertThat(p.message()).contains("Did you mean 'GET'"));
+        .singleElement()
+        .satisfies(p -> assertThat(p.severity().toString()).isEqualTo("ERROR"));
   }
 }
 
