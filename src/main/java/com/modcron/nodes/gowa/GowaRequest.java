@@ -157,7 +157,7 @@ public class GowaRequest implements ProcessNode<GowaRequest.Config> {
       if (e.getMessage() != null && e.getMessage().startsWith("A path-only URL must start")) {
         throw new NodeError(NOT_ON_SERVER);
       }
-      throw new NodeError("Bad path: " + e.getMessage(), e);
+      throw new NodeError("Bad path: " + Why.of(e), e);
     }
     if (path.isEmpty()) {
       throw new NodeError("There is no path");

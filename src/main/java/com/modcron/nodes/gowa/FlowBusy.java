@@ -58,7 +58,7 @@ final class FlowBusy {
       }
       line =
           "A message was refused, the flow is backed up: "
-              + e.getMessage()
+              + Why.of(e)
               + (unlogged == 0 ? "" : " (" + unlogged + " more refused since the last line)");
       logged = true;
       lastLogged = now;

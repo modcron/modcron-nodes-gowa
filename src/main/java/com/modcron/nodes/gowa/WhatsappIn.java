@@ -368,7 +368,7 @@ public class WhatsappIn implements TriggerNode<WhatsappIn.Config> {
         "Replay memory not stored: context is full. Events are sent on all the same, but one that"
             + " GOWA sends again may be sent on twice until room is freed in the context (or"
             + " modcron.context.memory is raised). "
-            + e.getMessage();
+            + Why.of(e);
     try {
       host.alarm(text);
     } catch (TriggerDisabled stale) {
