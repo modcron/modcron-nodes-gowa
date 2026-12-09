@@ -14,7 +14,7 @@
 #
 # Needs Java 26 or newer, Maven, git, unzip and the GitHub CLI (gh), signed in with the right to
 # create releases in this repository; and the Node API in the local Maven repository
-# (mvn install in modcron-core). Runs from a clean checkout of main that is pushed.
+# (install it from the Releases page of modcron/modcron-node-api). Runs from a clean checkout of main that is pushed.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
@@ -47,7 +47,7 @@ git fetch -q origin main
 COMMIT="$(git rev-parse HEAD)"
 
 # ---- the Node API this plugin compiles against must be fetchable: today only a machine that has
-# built modcron-core (mvn install) has it, so say so plainly instead of Maven's "artifact not found".
+# installed it has it, so say so plainly instead of Maven's "artifact not found".
 NODE_API_WANTED="$(sed -n 's:.*<modcron.node-api.version>\(.*\)</modcron.node-api.version>.*:\1:p' pom.xml | head -1)"
 # older poms named it <modcron.version>
 [ -n "$NODE_API_WANTED" ] || NODE_API_WANTED="$(sed -n 's:.*<modcron.version>\(.*\)</modcron.version>.*:\1:p' pom.xml | head -1)"
