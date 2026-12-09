@@ -297,7 +297,7 @@ final class GowaClient {
       byte[] data;
       try {
         HttpRequest.Builder b =
-            HttpRequest.newBuilder(URI.create(url)).timeout(timeout).header("Accept", "*/*");
+            HttpRequest.newBuilder(URI.create(url)).header("Accept", "*/*");
         if (authorization != null) {
           b.header("Authorization", authorization);
         }
@@ -312,12 +312,15 @@ final class GowaClient {
             body == null
                 ? HttpRequest.BodyPublishers.noBody()
                 : HttpRequest.BodyPublishers.ofByteArray(body));
-        response = client.send(b.build(), HttpResponse.BodyHandlers.ofInputStream());
-        data = read(response.body(), maxBytes);
+        // the time limit bounds the answer's start; the body only has an idle limit
+        response = BodyTime.send(client, b.build(), timeout);
+        data = read(BodyTime.idle(response.body(), timeout), maxBytes);
       } catch (IllegalArgumentException e) {
         throw new NodeError("The GOWA address, path or device id is not valid");
       } catch (java.net.http.HttpConnectTimeoutException e) {
         throw new NodeError("Could not connect to GOWA within 10 seconds"); // nothing was sent
+      } catch (BodyTime.Stalled e) {
+        throw new NodeError("GOWA stopped sending the answer: " + e.getMessage() + unknown(method));
       } catch (java.net.http.HttpTimeoutException e) {
         throw new NodeError(
             "GOWA did not answer within " + timeout.toSeconds() + " seconds" + unknown(method));
