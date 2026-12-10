@@ -242,6 +242,11 @@ public class WhatsappChats implements ProcessNode<WhatsappChats.Config> {
   }
 
   @Override
+  public boolean skipsTlsChecks(Config c, com.modcron.node.ServiceView services) {
+    return GowaService.skipsTlsChecks(services, c.service());
+  }
+
+  @Override
   public List<Problem> validate(Config c, DraftView draft) {
     List<Problem> problems = new ArrayList<>();
     Support.checkService(c.service(), problems);

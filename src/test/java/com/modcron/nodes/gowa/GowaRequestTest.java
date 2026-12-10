@@ -255,6 +255,7 @@ class GowaRequestTest extends GowaTestBase {
   void theClientChecksTheWholeAddress() throws Exception {
     var c =
         new GowaClient(
+            TestBuilders.INSTANCE,
             gowa.base() + "/gowa", "u", "p", "", false, java.time.Duration.ofSeconds(5), m -> {});
     String hostPort = gowa.base().substring("http://".length());
     for (String bad :
@@ -310,6 +311,7 @@ class GowaRequestTest extends GowaTestBase {
       calls.add(
           pool.submit(() ->
               new GowaClient(
+                      TestBuilders.INSTANCE,
                       gowa.base(), "u", "p", "", skipTls, java.time.Duration.ofSeconds(10), m -> {})
                   .get("/user/my/privacy", 10_000)
                   .status()));

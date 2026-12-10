@@ -50,6 +50,7 @@ class GowaBodyTimeTest {
 
   GowaClient client() throws Exception {
     return new GowaClient(
+        TestBuilders.INSTANCE,
         "http://127.0.0.1:" + server.getAddress().getPort(),
         "u",
         "p",

@@ -60,6 +60,13 @@ public record GowaService(
                     + " network you trust: anyone in between could read the password.")
         Boolean skipTlsChecks) {
 
+  /** At the draft check: whether the service a config names skips the certificate checks. */
+  static boolean skipsTlsChecks(com.modcron.node.ServiceView services, String name) {
+    if (name == null || name.isBlank()) return false;
+    GowaService s = services.service(name.strip(), GowaService.class);
+    return s != null && Boolean.TRUE.equals(s.skipTlsChecks());
+  }
+
   /** Without the password: for equality checks and anything printed. */
   @Override
   public String toString() {

@@ -40,6 +40,24 @@ class TestHost<C extends Record> implements TriggerHost<C> {
       new java.util.EnumMap<>(Context.Level.class);
   boolean disabled;
 
+  /** What the server's outbound proxy and trusted certificates would be, as the engine sets them. */
+  java.net.ProxySelector proxy;
+
+  javax.net.ssl.SSLContext trusted;
+
+  @Override
+  public java.net.http.HttpClient.Builder httpClient() {
+    return httpClient(com.modcron.node.TlsTrust.VERIFIED);
+  }
+
+  @Override
+  public java.net.http.HttpClient.Builder httpClient(com.modcron.node.TlsTrust trust) {
+    var b = TestBuilders.INSTANCE.of(trust);
+    if (proxy != null) b.proxy(proxy);
+    if (trusted != null) b.sslContext(trusted);
+    return b;
+  }
+
   /** When set, every emit throws it (e.g. an Overloaded: the flow is backed up). */
   RuntimeException emitRefusal;
 

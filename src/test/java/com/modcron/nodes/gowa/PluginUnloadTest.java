@@ -82,8 +82,10 @@ class PluginUnloadTest {
   static void callOnce(ClassLoader cl, String base, boolean skipTls) throws Exception {
     Class<?> client = cl.loadClass("com.modcron.nodes.gowa.GowaClient");
     Class<?> sleeper = cl.loadClass("com.modcron.nodes.gowa.GowaClient$Sleeper");
+    Class<?> builders = cl.loadClass("com.modcron.nodes.gowa.GowaClient$Builders");
     var constructor =
         client.getDeclaredConstructor(
+            builders,
             String.class,
             String.class,
             String.class,
@@ -93,7 +95,21 @@ class PluginUnloadTest {
             sleeper);
     constructor.setAccessible(true);
     Object noSleep = Proxy.newProxyInstance(cl, new Class<?>[] {sleeper}, (p, m, a) -> null);
-    Object c = constructor.newInstance(base, "u", "p", "", skipTls, Duration.ofSeconds(5), noSleep);
+    // what the host gives: its builders (JDK defaults; trust-all for the unchecked one)
+    Object fromHost =
+        Proxy.newProxyInstance(
+            cl,
+            new Class<?>[] {builders},
+            (p, m, a) -> {
+              var b = java.net.http.HttpClient.newBuilder();
+              if (a[0] == com.modcron.node.TlsTrust.UNVERIFIED) {
+                b.sslContext(TestBuilders.trustAll());
+              }
+              return b;
+            });
+    Object c =
+        constructor.newInstance(
+            fromHost, base, "u", "p", "", skipTls, Duration.ofSeconds(5), noSleep);
     var get = client.getDeclaredMethod("get", String.class, long.class);
     get.setAccessible(true);
     get.invoke(c, "/user/my/privacy", 10_000L);

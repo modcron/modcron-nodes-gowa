@@ -44,6 +44,7 @@ final class GowaClients {
     GowaClient.Sleeper wait =
         sleeper != null ? sleeper : millis -> host.sleep(Duration.ofMillis(millis));
     return new GowaClient(
+        host::httpClient,
         svc.url(),
         svc.username(),
         svc.password(),

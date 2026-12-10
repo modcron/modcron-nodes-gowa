@@ -2,25 +2,19 @@
 package com.modcron.nodes.gowa;
 
 import com.modcron.node.NodeError;
+import com.modcron.node.TlsTrust;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.Socket;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.security.SecureRandom;
-import java.security.cert.X509Certificate;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import javax.net.ssl.SSLContext;
-import javax.net.ssl.SSLEngine;
-import javax.net.ssl.TrustManager;
-import javax.net.ssl.X509ExtendedTrustManager;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.JsonNodeFactory;
@@ -76,13 +70,53 @@ final class GowaClient {
   private static final java.util.concurrent.ExecutorService EXECUTOR =
       java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
 
-  private static final HttpClient CHECKED =
-      HttpClient.newBuilder()
-          .followRedirects(HttpClient.Redirect.NEVER)
-          .connectTimeout(Duration.ofSeconds(10))
-          .executor(EXECUTOR)
-          .build();
+  /**
+   * Where a client's builder comes from: the host's ({@code host.httpClient(trust)}), so a call
+   * goes through the server's outbound proxy and trusts the certificates the server is given.
+   */
+  interface Builders {
+    HttpClient.Builder of(TlsTrust trust) throws NodeError;
+  }
 
+  /**
+   * The one client that checks certificates, shared by this plugin load (never a JDK-wide one: a
+   * replaced plugin takes it with its class loader). Made from the first host's builder; a server
+   * has one engine and so one outbound proxy.
+   */
+  private static HttpClient checked; // guarded by GowaClient.class
+
+  private static synchronized HttpClient checked(HttpClient.Builder fromHost) {
+    if (checked == null) {
+      // no plugin class loader in the context of the selector thread it starts
+      Thread me = Thread.currentThread();
+      ClassLoader before = me.getContextClassLoader();
+      me.setContextClassLoader(ClassLoader.getPlatformClassLoader());
+      try {
+        checked = build(fromHost);
+      } finally {
+        me.setContextClassLoader(before);
+      }
+    }
+    return checked;
+  }
+
+  /** For tests: start afresh, so the next client is made from the next host's builder. */
+  static synchronized void resetChecked() {
+    if (checked != null) {
+      checked.shutdownNow();
+      checked = null;
+    }
+  }
+
+  private static HttpClient build(HttpClient.Builder fromHost) {
+    return fromHost
+        .followRedirects(HttpClient.Redirect.NEVER)
+        .connectTimeout(Duration.ofSeconds(10))
+        .executor(EXECUTOR)
+        .build();
+  }
+
+  private final Builders builders;
   private final String base;
   private final String origin;
   private final String authorization;
@@ -93,6 +127,7 @@ final class GowaClient {
   private final Sleeper sleeper;
 
   GowaClient(
+      Builders builders,
       String base,
       String username,
       String password,
@@ -101,6 +136,7 @@ final class GowaClient {
       Duration timeout,
       Sleeper sleeper)
       throws NodeError {
+    this.builders = builders;
     String b = base.strip();
     while (b.endsWith("/")) {
       b = b.substring(0, b.length() - 1);
@@ -276,12 +312,11 @@ final class GowaClient {
       throws GowaException, NodeError {
     checkAddress(url);
     if (!skipTlsChecks) {
-      return raw(CHECKED, method, url, body, contentType, maxBytes);
+      return raw(checked(builders.of(TlsTrust.VERIFIED)), method, url, body, contentType, maxBytes);
     }
-    // The trust-all client holds a class of this plugin, and its selector thread would keep that
-    // class (and so the plugin's class loader) alive for ever. So it lives for this one call only
-    // (all its tries), and is shut down at once: a replaced plugin is then freed.
-    HttpClient client = uncheckedClient();
+    // The client that skips the checks lives for this one call only (all its tries), and is shut
+    // down at once, so nothing of it outlives the call.
+    HttpClient client = build(builders.of(TlsTrust.UNVERIFIED));
     try {
       return raw(client, method, url, body, contentType, maxBytes);
     } finally {
@@ -328,6 +363,14 @@ final class GowaClient {
         throw new NodeError(
             "The TLS connection to GOWA failed (" + e.getClass().getSimpleName() + ")");
       } catch (IOException e) {
+        if (e.getClass() == IOException.class && e.getCause() != null && e.getMessage() != null) {
+          // the server's own words (the outbound proxy refused, or the certificate is not trusted)
+          boolean tls = e.getCause() instanceof javax.net.ssl.SSLException;
+          throw new NodeError(
+              (tls ? "The TLS connection to GOWA failed: " : "The call to GOWA failed: ")
+                  + e.getMessage()
+                  + (tls || refused(e) ? "" : unknown(method)));
+        }
         throw new NodeError(
             "The call to GOWA failed: "
                 + e.getClass().getSimpleName()
@@ -399,47 +442,6 @@ final class GowaClient {
       return true;
     }
     return idempotent(method) && (status == 502 || status == 503 || status == 504);
-  }
-
-  private static HttpClient uncheckedClient() {
-    return HttpClient.newBuilder()
-        .followRedirects(HttpClient.Redirect.NEVER)
-        .connectTimeout(Duration.ofSeconds(10))
-        .executor(EXECUTOR)
-        .sslContext(trustAll())
-        .build();
-  }
-
-  /**
-   * A TLS context that accepts any certificate. An {@link X509ExtendedTrustManager} also does the
-   * host name check in the JDK, so this one skips that too.
-   */
-  private static SSLContext trustAll() {
-    TrustManager tm =
-        new X509ExtendedTrustManager() {
-          public void checkClientTrusted(X509Certificate[] c, String a) {}
-
-          public void checkServerTrusted(X509Certificate[] c, String a) {}
-
-          public void checkClientTrusted(X509Certificate[] c, String a, Socket s) {}
-
-          public void checkServerTrusted(X509Certificate[] c, String a, Socket s) {}
-
-          public void checkClientTrusted(X509Certificate[] c, String a, SSLEngine e) {}
-
-          public void checkServerTrusted(X509Certificate[] c, String a, SSLEngine e) {}
-
-          public X509Certificate[] getAcceptedIssuers() {
-            return new X509Certificate[0];
-          }
-        };
-    try {
-      SSLContext ctx = SSLContext.getInstance("TLS");
-      ctx.init(null, new TrustManager[] {tm}, new SecureRandom());
-      return ctx;
-    } catch (java.security.GeneralSecurityException e) {
-      throw new IllegalStateException("No TLS in this Java runtime", e);
-    }
   }
 
   /** Reads at most {@code limit} bytes; a longer answer is an error. */
