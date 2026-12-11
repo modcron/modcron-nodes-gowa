@@ -39,7 +39,7 @@ public record GowaService(
             label = "Password",
             kind = FieldKind.SECRET,
             help =
-                "The Basic auth password. Kept in the secrets store; never shown again, never"
+                "The Basic auth password. Kept in the server's encrypted secrets file; never shown again, never"
                     + " written to a log line, an error or a Modcron message.")
         String password,
     @Field(
