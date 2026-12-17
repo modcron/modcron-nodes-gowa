@@ -13,7 +13,7 @@ Package `com.modcron.nodes.gowa`, artifact `com.modcron:modcron-nodes-gowa`, ver
 
 ## Node types
 
-The processing nodes are in the palette category `whatsapp`. WhatsApp In is in `triggers`, like the other plugins' triggers. The UI names categories it does not know from their id, so `whatsapp` shows as "Whatsapp" until the UI has a label for it. Each resource is one node type with an operation select, and each operation shows only its own fields.
+All node types, WhatsApp In included, are in the palette group WhatsApp (category `whatsapp`). Each resource is one node type with an operation select, and each operation shows only its own fields.
 
 | Node type | Id | Operations, and the GOWA endpoint each one calls |
 |---|---|---|

@@ -36,7 +36,7 @@ import tools.jackson.databind.node.ArrayNode;
     id = "whatsapp-in",
     takesOutsideInput = true,
     name = "WhatsApp In",
-    category = "triggers",
+    category = "whatsapp",
     icon = "brand-whatsapp",
     description =
         "Sends one Modcron message into the flow for each event a GOWA server posts to its webhook:"

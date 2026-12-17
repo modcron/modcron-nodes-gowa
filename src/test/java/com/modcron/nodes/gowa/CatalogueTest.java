@@ -36,8 +36,8 @@ class CatalogueTest {
       assertThat(t.description()).as(t.id()).isNotBlank();
       assertThat(t.icon()).as(t.id()).isNotBlank();
       assertThat(t.fields()).as(t.id() + " fields").isNotEmpty();
+      assertThat(t.category()).as(t.id()).isEqualTo("whatsapp");
       if (t.kind().equals("processing")) {
-        assertThat(t.category()).as(t.id()).isEqualTo("whatsapp");
         assertThat(t.fields()).as(t.id()).anyMatch(f -> f.name().equals("service"));
         assertThat(t.fields()).as(t.id()).anyMatch(f -> f.name().equals("device"));
         var service = t.fields().stream().filter(f -> f.name().equals("service")).findFirst().get();
