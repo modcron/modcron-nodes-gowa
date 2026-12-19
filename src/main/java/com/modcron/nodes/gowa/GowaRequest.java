@@ -207,23 +207,23 @@ public class GowaRequest implements ProcessNode<GowaRequest.Config> {
     String asAttachment = Support.text(c.answerAttachment(), in);
     GowaClient gowa = GowaClients.of(host, c.service(), c.device(), in);
     try {
-      GowaClient.Raw raw =
-          gowa.raw(
-              method,
-              path,
-              query,
-              body,
-              contentType,
-              asAttachment.isEmpty() ? GowaClient.MAX_ANSWER_BYTES : GowaClient.MAX_DOWNLOAD_BYTES);
+      if (!asAttachment.isEmpty()) {
+        // The answer is read into working memory reserved for it first, and attached from there.
+        try (Downloads file =
+            new Downloads(host.memory(), host.simulating())) {
+          GowaClient.Raw raw = gowa.download(method, path, query, body, contentType, file);
+          ObjectNode result = Support.F.objectNode();
+          result.put("status", raw.status());
+          result.put("contentType", raw.contentType());
+          result.put("size", raw.body().length);
+          result.put("attachment", asAttachment);
+          Message out = file.attach(in, asAttachment, raw.contentType(), raw.body());
+          return Outputs.to("out", Support.write(out, c.resultPath(), result));
+        }
+      }
+      GowaClient.Raw raw = gowa.raw(method, path, query, body, contentType);
       ObjectNode result = Support.F.objectNode();
       result.put("status", raw.status());
-      if (!asAttachment.isEmpty()) {
-        result.put("contentType", raw.contentType());
-        result.put("size", raw.body().length);
-        result.put("attachment", asAttachment);
-        Message out = in.withAttachment(asAttachment, raw.contentType(), raw.body());
-        return Outputs.to("out", Support.write(out, c.resultPath(), result));
-      }
       try {
         result.set("body", raw.json());
       } catch (RuntimeException e) {

@@ -234,17 +234,41 @@ final class GowaClient {
       String contentType,
       long maxBytes)
       throws GowaException, NodeError {
-    return raw(method, url(checked(path), query), body, contentType, maxBytes);
+    return raw(method, url(checked(path), query), body, contentType, maxBytes, null);
   }
 
-  /** A GET of a path on the server's origin (scheme, host and port; no base path). */
-  Raw getOnOrigin(String absolutePath, long maxBytes) throws GowaException, NodeError {
-    return raw("GET", origin + checked(absolutePath), null, null, maxBytes);
+  /**
+   * As above, the answer a file read under working memory into {@code into} (see {@link
+   * Downloads}), at most {@link #MAX_DOWNLOAD_BYTES}: it is held there until {@link
+   * Downloads#attach} puts it on the message.
+   */
+  Raw download(
+      String method,
+      String path,
+      Map<String, String> query,
+      byte[] body,
+      String contentType,
+      Downloads into)
+      throws GowaException, NodeError {
+    return raw(method, url(checked(path), query), body, contentType, MAX_DOWNLOAD_BYTES, into);
+  }
+
+  /**
+   * A file on the server's origin (scheme, host and port; no base path), read into {@code into},
+   * at most {@link #MAX_DOWNLOAD_BYTES}.
+   */
+  Raw downloadOnOrigin(String absolutePath, Downloads into) throws GowaException, NodeError {
+    return raw("GET", origin + checked(absolutePath), null, null, MAX_DOWNLOAD_BYTES, into);
   }
 
   /** A GET of a path on the base URL, reading at most {@code maxBytes}. */
   Raw get(String path, long maxBytes) throws GowaException, NodeError {
-    return raw("GET", url(checked(path), null), null, null, maxBytes);
+    return raw("GET", url(checked(path), null), null, null, maxBytes, null);
+  }
+
+  /** As above, a file read into {@code into}, at most {@link #MAX_DOWNLOAD_BYTES}. */
+  Raw download(String path, Downloads into) throws GowaException, NodeError {
+    return raw("GET", url(checked(path), null), null, null, MAX_DOWNLOAD_BYTES, into);
   }
 
   /** The credentials only ever go to the GOWA server itself. */
@@ -308,24 +332,32 @@ final class GowaClient {
     return true;
   }
 
-  private Raw raw(String method, String url, byte[] body, String contentType, long maxBytes)
+  private Raw raw(
+      String method, String url, byte[] body, String contentType, long maxBytes, Downloads into)
       throws GowaException, NodeError {
     checkAddress(url);
     if (!skipTlsChecks) {
-      return raw(checked(builders.of(TlsTrust.VERIFIED)), method, url, body, contentType, maxBytes);
+      return raw(
+          checked(builders.of(TlsTrust.VERIFIED)), method, url, body, contentType, maxBytes, into);
     }
     // The client that skips the checks lives for this one call only (all its tries), and is shut
     // down at once, so nothing of it outlives the call.
     HttpClient client = build(builders.of(TlsTrust.UNVERIFIED));
     try {
-      return raw(client, method, url, body, contentType, maxBytes);
+      return raw(client, method, url, body, contentType, maxBytes, into);
     } finally {
       client.shutdownNow();
     }
   }
 
   private Raw raw(
-      HttpClient client, String method, String url, byte[] body, String contentType, long maxBytes)
+      HttpClient client,
+      String method,
+      String url,
+      byte[] body,
+      String contentType,
+      long maxBytes,
+      Downloads into)
       throws GowaException, NodeError {
     for (int attempt = 1; ; attempt++) {
       HttpResponse<InputStream> response;
@@ -349,13 +381,39 @@ final class GowaClient {
                 : HttpRequest.BodyPublishers.ofByteArray(body));
         // the time limit bounds the answer's start; the body only has an idle limit
         response = BodyTime.send(client, b.build(), timeout);
-        data = read(BodyTime.idle(response.body(), timeout), maxBytes);
+        int got = response.statusCode();
+        if (into == null) {
+          data = read(BodyTime.idle(response.body(), timeout), maxBytes);
+        } else if (got >= 200 && got < 300) {
+          // A file: room for it is reserved before it is read, and it is read into that room.
+          try (InputStream in = BodyTime.idle(response.body(), timeout)) {
+            data =
+                into.read(
+                    in,
+                    response.headers().firstValueAsLong("content-length").orElse(-1),
+                    maxBytes,
+                    timeout);
+          } catch (com.modcron.node.Overloaded noRoom) {
+            if (idempotent(method)) {
+              throw noRoom;
+            }
+            // sent, and no working memory to read the answer: it may have been carried out
+            throw new NodeError(
+                "No working memory to read GOWA's answer now: " + noRoom.getMessage()
+                    + NOT_REPEATED);
+          }
+        } else {
+          // GOWA's error answer, never a file: read as a JSON answer is.
+          data = read(BodyTime.idle(response.body(), timeout), MAX_ANSWER_BYTES);
+        }
       } catch (IllegalArgumentException e) {
         throw new NodeError("The GOWA address, path or device id is not valid");
       } catch (java.net.http.HttpConnectTimeoutException e) {
         throw new NodeError("Could not connect to GOWA within 10 seconds"); // nothing was sent
       } catch (BodyTime.Stalled e) {
         throw new NodeError("GOWA stopped sending the answer: " + e.getMessage() + unknown(method));
+      } catch (Downloads.AnswerEnded e) {
+        throw new NodeError(e.getMessage() + unknown(method));
       } catch (java.net.http.HttpTimeoutException e) {
         throw new NodeError(
             "GOWA did not answer within " + timeout.toSeconds() + " seconds" + unknown(method));

@@ -147,7 +147,11 @@ public class WhatsappMessage implements ProcessNode<WhatsappMessage.Config> {
       }
       String chat = Support.required(c.chat(), in, "chat");
       if (op.equals("download")) {
-        return Outputs.to("out", download(gowa, base, chat, c, in));
+        // The file is read into working memory reserved for it first, and attached from there.
+        try (Downloads into =
+            new Downloads(host.memory(), host.simulating())) {
+          return Outputs.to("out", download(gowa, base, chat, c, in, into));
+        }
       }
       ObjectNode body = Support.object("phone", chat);
       String path =
@@ -180,7 +184,8 @@ public class WhatsappMessage implements ProcessNode<WhatsappMessage.Config> {
    * /<file_path>} under the base URL. The host in {@code file_url} is not used, as GOWA may not
    * know its own outside address.
    */
-  private static Message download(GowaClient gowa, String base, String chat, Config c, Message in)
+  private static Message download(
+      GowaClient gowa, String base, String chat, Config c, Message in, Downloads into)
       throws GowaException, NodeError {
     JsonNode r =
         GowaClient.results(
@@ -198,7 +203,7 @@ public class WhatsappMessage implements ProcessNode<WhatsappMessage.Config> {
       if (path == null || path.isEmpty()) {
         throw new NodeError("GOWA's file_url for the media has no path");
       }
-      file = gowa.getOnOrigin(path, GowaClient.MAX_DOWNLOAD_BYTES);
+      file = gowa.downloadOnOrigin(path, into);
     } else if (!filePath.isBlank()) {
       String p = filePath.strip().replace('\\', '/');
       while (p.startsWith("./")) {
@@ -211,7 +216,7 @@ public class WhatsappMessage implements ProcessNode<WhatsappMessage.Config> {
       for (String seg : p.split("/")) {
         enc.append('/').append(Support.enc(seg));
       }
-      file = gowa.get(enc.toString(), GowaClient.MAX_DOWNLOAD_BYTES);
+      file = gowa.download(enc.toString(), into);
     } else {
       throw new NodeError("GOWA gave no file_url or file_path for the media");
     }
@@ -225,7 +230,7 @@ public class WhatsappMessage implements ProcessNode<WhatsappMessage.Config> {
     String type = file.contentType();
     ObjectNode result = r.isObject() ? ((ObjectNode) r).deepCopy() : Support.F.objectNode();
     result.put("attachment", name);
-    return Support.write(in.withAttachment(name, type, file.body()), c.resultPath(), result);
+    return Support.write(into.attach(in, name, type, file.body()), c.resultPath(), result);
   }
 
   private static String id(JsonNode r) {
