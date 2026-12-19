@@ -36,7 +36,7 @@ import tools.jackson.databind.JsonNode;
  *   <li>{@code media}: WhatsApp Message's download (GOWA's answer names the file, then the file).
  * </ul>
  *
- * The file is {@code mib} MiB (by default the 50 MB a download may be). The stand-in GOWA writes it
+ * The file is {@code mib} MB (by default the 50 MB a download may be). The stand-in GOWA writes it
  * a chunk at a time, never held whole (it shares the heap), and holds the downloads until all have
  * arrived, so they are read at once.
  *
