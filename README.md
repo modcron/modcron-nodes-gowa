@@ -103,7 +103,7 @@ Nothing in this plugin has called a real GOWA server or WhatsApp. Every test run
 - **Edit** of an image or document caption (`media_type`) is not offered. Edit sends text only.
 - **Typing** uses `/send/chat-presence` with `start`/`stop`. A "recording audio" indicator is not in the spec.
 - **Poll**: `max_answer` is capped at the number of options by the node. GOWA's own limits on option counts are not stated.
-- **The webhook.** The `X-Hub-Signature-256` format, the envelope `{event, device_id, session_id, payload}`, the event names and `payload.is_from_me` all come from `webhook-payload.md`. Also from there: what GOWA does with a `401`, `400` or `503` answer (retries? gives up?) is not stated, and GOWA "may send the same event more than once". The node does not drop duplicates: the WhatsApp message `id` in the payload lets a flow do that.
+- **The webhook.** The `X-Hub-Signature-256` format, the envelope `{event, device_id, session_id, payload}`, the event names and `payload.is_from_me` all come from `webhook-payload.md`. Also from there: what GOWA does with a `401`, `400` or `503` answer (retries? gives up?) is not stated, and GOWA "may send the same event more than once". WhatsApp In drops a repeat among the last 1,000 events it remembers: a `message` event with the same device and message id, or any other event with exactly the same body.
 - **The listener URL** (`/hooks/<namespace id><path>`) is Modcron's and is checked by the engine's tests. That a real GOWA's webhook reaches it has not been seen.
 - **TLS skip** was tested against a local HTTPS server with a self-signed certificate for another host name, not against a real GOWA behind TLS.
 
