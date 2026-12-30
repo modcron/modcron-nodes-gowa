@@ -308,7 +308,8 @@ final class GowaClient {
    * Whether a path stays on the GOWA server, under the base URL: it starts with a single /, holds
    * no scheme and no #, no encoded slash or backslash (%2f, %5c) and no literal \\ before the
    * query, and no segment before the query is .. (also percent-encoded, as %2e%2e, .%2e or %2e., in
-   * any case, and also when a ; or : and more follow it, plain or as %3b or %3a), which a proxy in front of GOWA could resolve to a path outside the base path.
+   * any case, and also when a ; or : and more follow it, plain or as %3b or %3a), which a proxy in
+   * front of GOWA could resolve to a path outside the base path.
    */
   static boolean onServer(String path) {
     if (path == null
