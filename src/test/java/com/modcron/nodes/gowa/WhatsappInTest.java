@@ -119,6 +119,39 @@ class WhatsappInTest {
   }
 
   @Test
+  void callsRefusedForTheirSignatureAreWarnedAboutAtMostOnceAMinute() {
+    TestHost<WhatsappIn.Config> host =
+        new TestHost<>(
+            GowaTestBase.config(
+                WhatsappIn.Config.class, Map.of("path", PATH, "secret", "gowa-webhook")));
+    host.secrets.put("gowa-webhook", SECRET);
+    host.clock =
+        java.time.Clock.fixed(
+            java.time.Instant.parse("2026-01-01T00:00:00Z"), java.time.ZoneOffset.UTC);
+    new WhatsappIn().start(host);
+    TestHost.Reply reply = new TestHost.Reply();
+    host.httpHandler.handle(request(MESSAGE, null), reply);
+    host.httpHandler.handle(request(MESSAGE, "sha256=00ff"), new TestHost.Reply());
+    host.advance(java.time.Duration.ofSeconds(59));
+    host.httpHandler.handle(request(MESSAGE, null), new TestHost.Reply());
+
+    assertThat(reply.answer.status()).isEqualTo(401);
+    assertThat(host.logLines)
+        .singleElement()
+        .asString()
+        .startsWith("warn: Refused a webhook call with a missing or wrong signature")
+        .contains("gowa-webhook")
+        .doesNotContain(SECRET)
+        .doesNotContain("00ff")
+        .doesNotContain("more refused");
+
+    host.advance(java.time.Duration.ofSeconds(1));
+    host.httpHandler.handle(request(MESSAGE, null), new TestHost.Reply());
+    assertThat(host.logLines).hasSize(2);
+    assertThat(host.logLines.getLast()).contains("2 more refused since the last such line");
+  }
+
+  @Test
   void aMissingSignatureIsRefusedWith401() {
     start(Map.of());
     HttpReply r = post(MESSAGE, Map.of());

@@ -44,7 +44,8 @@ import tools.jackson.databind.node.ArrayNode;
             + " GOWA's webhook to <server>/hooks/<namespace id><path> (see the README) and its"
             + " webhook secret to the value of the secret named here. Every request must carry"
             + " GOWA's signature (X-Hub-Signature-256: sha256=<HMAC-SHA256 of the body>); a missing"
-            + " or wrong signature is answered 401 and sends nothing. The payload is GOWA's event"
+            + " or wrong signature is answered 401 and sends nothing, with a warning in the node log at"
+            + " most once a minute. The payload is GOWA's event"
             + " as it arrives, {event, device_id, session_id, payload}. Note the double payload:"
             + " the event name is at payload.event, and the WhatsApp message itself is under"
             + " payload.payload, so its id is payload.payload.id, its chat payload.payload.chat_id,"
@@ -196,7 +197,7 @@ public class WhatsappIn implements TriggerNode<WhatsappIn.Config> {
     }
     byte[] body = request.body() == null ? new byte[0] : request.body();
     if (!signed(body, request.header(SIGNATURE_HEADER), secret)) {
-      host.log().debug("Refused a webhook call with a missing or wrong signature");
+      warnUnsigned(host, secretName);
       reply.send(HttpReply.text(401, "missing or wrong signature"));
       return;
     }
@@ -278,6 +279,39 @@ public class WhatsappIn implements TriggerNode<WhatsappIn.Config> {
       forget(host, key); // GOWA is told 503 and sends it again: that one must not be a duplicate
       reply.send(HttpReply.text(503, "this trigger is disabled"));
     }
+  }
+
+  /** At most one warn line in this long for calls refused for their signature. */
+  private static final java.time.Duration UNSIGNED_WARN_EVERY = java.time.Duration.ofMinutes(1);
+
+  private java.time.Instant unsignedWarned; // guarded by this
+  private int unsignedUnsaid; // guarded by this
+
+  /**
+   * Says that a call was refused for its signature, so a wrong shared secret is seen. Anyone who
+   * reaches the listener can make such calls, so the lines are limited; the rest are counted into
+   * the next one. Neither the secret nor the signature is written.
+   */
+  private void warnUnsigned(TriggerHost<Config> host, String secretName) {
+    int unsaid;
+    synchronized (this) {
+      java.time.Instant now = host.now();
+      if (unsignedWarned != null
+          && !now.isBefore(unsignedWarned) // a clock set back does not silence the warning
+          && now.isBefore(unsignedWarned.plus(UNSIGNED_WARN_EVERY))) {
+        unsignedUnsaid++;
+        return;
+      }
+      unsignedWarned = now;
+      unsaid = unsignedUnsaid;
+      unsignedUnsaid = 0;
+    }
+    host.log()
+        .warn(
+            "Refused a webhook call with a missing or wrong signature (answered 401). GOWA's"
+                + " webhook secret must be the value of the secret "
+                + secretName
+                + (unsaid == 0 ? "" : " (" + unsaid + " more refused since the last such line)"));
   }
 
   /**
