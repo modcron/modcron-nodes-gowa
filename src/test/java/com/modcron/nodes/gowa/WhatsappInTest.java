@@ -149,6 +149,10 @@ class WhatsappInTest {
     host.httpHandler.handle(request(MESSAGE, null), new TestHost.Reply());
     assertThat(host.logLines).hasSize(2);
     assertThat(host.logLines.getLast()).contains("2 more refused since the last such line");
+
+    host.advance(java.time.Duration.ofHours(-1)); // a clock set back does not silence the warning
+    host.httpHandler.handle(request(MESSAGE, null), new TestHost.Reply());
+    assertThat(host.logLines).hasSize(3);
   }
 
   @Test
