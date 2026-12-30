@@ -308,7 +308,7 @@ final class GowaClient {
    * Whether a path stays on the GOWA server, under the base URL: it starts with a single /, holds
    * no scheme and no #, no encoded slash or backslash (%2f, %5c) and no literal \\ before the
    * query, and no segment before the query is .. (also percent-encoded, as %2e%2e, .%2e or %2e., in
-   * any case), which a proxy in front of GOWA could resolve to a path outside the base path.
+   * any case, and also when a ; or : and more follow it, plain or as %3b or %3a), which a proxy in front of GOWA could resolve to a path outside the base path.
    */
   static boolean onServer(String path) {
     if (path == null
@@ -324,8 +324,9 @@ final class GowaClient {
     if (lower.contains("%2f") || lower.contains("%5c") || p.indexOf('\\') >= 0) {
       return false; // an encoded / or \ that a proxy decodes could make a .. segment
     }
-    for (String segment : p.split("/", -1)) {
-      if (segment.toLowerCase(java.util.Locale.ROOT).replace("%2e", ".").equals("..")) {
+    // a server or proxy may cut a ;parameter (or what follows a :) off a segment, leaving ..
+    for (String segment : lower.replace("%3a", ";").replace("%3b", ";").split("/", -1)) {
+      if (segment.replaceFirst("[;:].*", "").replace("%2e", ".").equals("..")) {
         return false;
       }
     }

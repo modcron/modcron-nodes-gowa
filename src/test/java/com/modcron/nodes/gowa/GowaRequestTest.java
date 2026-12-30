@@ -169,6 +169,15 @@ class GowaRequestTest extends GowaTestBase {
 
   @Test
   void onServerChecksEverySegment() {
+    // a server or proxy that cuts what follows ; or : off a segment would be left with ..
+    for (String path :
+        new String[] {"/a/..;/b", "/a/..;x=1/b", "/a/..%3b/b", "/a/..%3B/b", "/a/%2e%2e%3b/b",
+          "/a/.%2E;/b", "/a/..:x/b", "/a/..%3a/b", "/a/..%3A/b", "/a/..;?x=1"}) {
+      assertThat(GowaClient.onServer(path)).as(path).isFalse();
+    }
+    assertThat(GowaClient.onServer("/user/628:12@s.whatsapp.net")).isTrue();
+    assertThat(GowaClient.onServer("/a/b;x=1/c%3ad")).isTrue();
+    assertThat(GowaClient.onServer("/a?x=..;")).isTrue();
     assertThat(GowaClient.onServer("/send/message")).isTrue();
     assertThat(GowaClient.onServer("/a/./b")).isTrue();
     assertThat(GowaClient.onServer("/a/%2e%2e%2f/b")).isFalse(); // nginx decodes %2F: ../
