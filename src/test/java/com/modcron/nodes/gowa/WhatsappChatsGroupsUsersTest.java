@@ -37,7 +37,7 @@ class WhatsappChatsGroupsUsersTest extends GowaTestBase {
     return s.method() + " " + s.path();
   }
 
-  // ---- Chats
+  // Chats
 
   @Test
   void listChatsWithFilters() throws Exception {
@@ -135,7 +135,7 @@ class WhatsappChatsGroupsUsersTest extends GowaTestBase {
         .containsExactly("limit");
   }
 
-  // ---- Groups
+  // Groups
 
   @Test
   void groupReadsAreGetsWithTheGroupId() throws Exception {
@@ -297,7 +297,7 @@ class WhatsappChatsGroupsUsersTest extends GowaTestBase {
     assertThat(node.validate(cfg(WhatsappGroups.Config.class, "leave"), d)).isEmpty();
   }
 
-  // ---- Users
+  // Users
 
   @Test
   void userLookups() throws Exception {

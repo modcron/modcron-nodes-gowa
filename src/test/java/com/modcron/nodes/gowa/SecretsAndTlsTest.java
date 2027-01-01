@@ -85,7 +85,7 @@ class SecretsAndTlsTest extends GowaTestBase {
         .isInstanceOf(IllegalStateException.class);
   }
 
-  // ---- TLS
+  // TLS
 
   @TempDir Path dir;
 
