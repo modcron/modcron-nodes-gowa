@@ -7,7 +7,7 @@ import com.modcron.kit.testing.SmallHeap;
 import org.junit.jupiter.api.Test;
 
 /**
- * The limit test: on the smallest server (a 128 MB heap, working memory as a server sizes it), the
+ * The limit test: on a small server (a 128 MB heap, working memory as a server sizes it), the
  * files GOWA nodes put on the message as attachments (GOWA Request's answer as attachment, WhatsApp
  * Message's download): a file of the 50 MB a download may be, alone and two at once, ends in the
  * file or in words, never an exit; one of 30 MB is delivered whole. Each runs in a JVM of its own

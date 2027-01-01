@@ -26,7 +26,7 @@ import java.util.concurrent.TimeUnit;
 import tools.jackson.databind.JsonNode;
 
 /**
- * A limit test's work, run by {@link LimitTest} in a JVM of its own at 128 MB, the smallest
+ * A limit test's work, run by {@link LimitTest} in a JVM of its own at 128 MB, a small
  * server: nodes that put a file from GOWA on the message as an attachment, each at once, in a real
  * engine with working memory sized as a server sizes it.
  *
